@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phòng phối đồ</title>
+<meta name="claude:search" content="Phòng phối đồ kiểu game thời trang bằng tiếng Việt. Người dùng đưa ảnh quần áo mua online vào tủ, app tách nền, rồi kéo thả từng món lên ma-nơ-canh 3D nam hoặc nữ, ảnh quần áo thật tự ôm theo dáng người, xem tổng tiền và lưu set. Phòng thử màu hồng đào, tủ đồ màu rượu vang. Còn gọi là virtual closet, dress up, outfit planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--wine:#4b1024;--wine2:#651a35;--pink:#f7b9c3;--mai:#ffc62b;--ink:#35101d;--soft:#7a4a58;--paper:#fff7f6;--line:#ecc9cf;--red:#b3122d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wine);color:var(--ink);font:16px/1.5 'Be Vietnam Pro',system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,.tab{font-family:'Baloo 2','Be Vietnam Pro',sans-serif;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:0 14px;background:#fff;cursor:pointer;font-weight:500}
+button:hover{filter:brightness(.96)}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--mai);font-weight:600;color:var(--ink)}
+:focus-visible{outline:3px solid #1c62c9;outline-offset:2px}
+input,select{height:44px;width:100%;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;font-size:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:grid;grid-template-columns:minmax(290px,34%) minmax(0,1fr);max-width:none}
+#stage{position:relative;overflow:hidden;grid-column:2;grid-row:1;display:flex;flex-direction:column}
+#room{flex:1;min-height:0;width:100%;overflow:visible;touch-action:none;display:block;outline-offset:-4px}
+#top{position:absolute;inset:0 0 auto 0;padding:14px 16px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:2}
+#top>*{pointer-events:auto}#top h1{font-size:30px;font-weight:700;margin-right:auto;pointer-events:none;background:#ffffffd9;border-radius:12px;padding:7px 14px 4px}
+.seg{display:flex;background:#ffffffd9;border-radius:12px;padding:3px}.seg button{min-height:38px;background:none;padding:0 12px;border-radius:9px}
+.seg [aria-pressed=true]{background:var(--wine);color:#fff}
+#scene{width:auto;background:#ffffffd9;border:0}
+#tools{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px 12px;background:#fff;align-items:center;border-bottom:1px solid var(--line)}
+#tools button{background:#fbe6ea;padding:0 11px;font-size:14px}#tools b{font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#bar{position:relative;background:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#sum{margin-right:auto;font-weight:500}#sum b{font:700 26px/1 'Baloo 2',sans-serif;display:block}
+#bar button:not(.go){background:#fbe6ea}
+@media(max-width:640px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}#stage{grid-column:1}#top{padding:8px 10px}#top h1{padding:0;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#sex{margin-right:auto}#bar{padding:6px 10px;gap:6px}#bar button{padding:0 10px;font-size:14px}#sum{flex:1 1 100%;font-size:13px;display:flex;align-items:baseline;gap:8px}#sum b{font-size:20px}#bar button,#bar button:not(.go){flex:1 1 auto;white-space:nowrap;min-height:42px;padding:0 5px;font-size:13px}#scene{height:44px}#tools{padding:5px 8px;gap:4px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}#tools button{flex:none}#tools button{padding:0 9px;font-size:13px;min-height:40px}#tools b{display:none}}
+</style>
+<div id="app">
+<main id="stage">
+  <div id="top"><h1>Phòng phối đồ</h1>
+    <div class="seg" id="sex" role="group" aria-label="Dáng người"><button data-g="f">Nữ</button><button data-g="m">Nam</button></div>
+    <select id="scene" aria-label="Bối cảnh"></select></div>
+  <svg id="room" viewBox="0 0 600 800" tabindex="0" role="application" aria-label="Phòng thử. Dùng phím mũi tên để dời món đang chọn, cộng trừ để đổi cỡ, Delete để cởi."></svg>
+  <div id="tools" hidden role="toolbar" aria-label="Chỉnh món đang chọn"></div>
+  <div id="bar"><div id="sum" aria-live="polite"></div><button id="undo" aria-label="Hoàn tác">Hoàn tác</button><button id="mix">Phối ngẫu nhiên</button><button id="save">Lưu set</button><button id="ai" class="go">AI mặc thử</button></div>
+</main>
+<style>
+#closet{grid-column:1;grid-row:1;background:var(--wine);color:#fff;display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;gap:18px;padding:16px 16px 4px;align-items:center}
+.tab{background:none;color:#e9b9c5;font-size:21px;font-weight:700;padding:0;border-radius:0;min-height:40px;border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:#fff;border-color:var(--mai)}
+#cats{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;scrollbar-width:none}
+#cats button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;background:var(--wine2);color:#ffe3e8;font-size:14px}#cats [aria-pressed=true]{background:var(--pink);color:var(--ink)}
+#rail{height:9px;margin:4px 10px 0;border-radius:5px;background:linear-gradient(#ffe08a,#c98f13)}
+#rack{flex:1;overflow-y:auto;min-height:0;padding:0 16px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px 10px;align-content:start}
+.it{position:relative;padding-top:16px}
+.it::before{content:'';position:absolute;left:50%;top:-6px;width:14px;height:24px;margin-left:-7px;border:3px solid #e6c9d0;border-bottom:0;border-radius:8px 8px 0 0}
+.it>.w{position:relative;display:block;width:100%;height:auto;padding:8px 6px 7px;border-radius:14px;background:var(--paper);color:var(--ink);text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.it.on>.w{background:#ffe9a8;box-shadow:0 0 0 3px var(--mai)}
+.it img{width:100%;height:104px;object-fit:contain;pointer-events:none;display:block}
+.it span{display:block;font-size:13px;line-height:1.3;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:400;color:var(--soft)}
+.it>.e{position:absolute;right:2px;top:18px;width:36px;min-height:36px;padding:0;background:#ffffffd9;border-radius:50%;font-size:18px;line-height:1;color:var(--soft)}
+#foot{padding:10px 16px 14px;display:flex;gap:8px;flex-wrap:wrap}#add{flex:1 1 150px}#more{background:var(--wine2);color:#fff}
+#looks{flex:1;overflow-y:auto;min-height:0;padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:12px;align-content:start}
+.lk{background:var(--paper);color:var(--ink);border-radius:14px;overflow:hidden}.lk>button{display:block;width:100%;padding:0;height:auto;border-radius:0}.lk img{display:block;width:100%}
+.lk input{height:36px;border:0;background:none;font-weight:600;padding:0 8px;font-size:16px}.lk div{display:flex;justify-content:space-between;align-items:center;padding-left:8px;font-size:13px}.lk div button{background:none;font-size:13px;padding:0 8px;color:var(--red)}
+.none{grid-column:1/-1;color:#f3cdd6;padding:16px 0}
+@media(max-width:640px){#closet{grid-row:2;height:292px}#tabs{padding:6px 12px 0}.tab{font-size:18px}#cats{padding:4px 12px}#rack{display:flex;overflow-x:auto;overflow-y:hidden;padding:0 12px 6px;gap:8px}.it{flex:0 0 96px;padding-top:12px}.it>.w{touch-action:pan-x;padding:5px 4px}.it img{height:60px}.it>.e{top:14px}#foot{padding:4px 12px 8px}#looks{display:flex;overflow-x:auto;padding:8px 12px}.lk{flex:0 0 104px}.lk img{height:92px;object-fit:cover;object-position:50% 20%}}
+</style>
+<aside id="closet" aria-label="Tủ đồ">
+  <div id="tabs" role="tablist"><button class="tab" role="tab" id="t1" aria-selected="true">Tủ đồ</button><button class="tab" role="tab" id="t2" aria-selected="false">Set đã lưu</button></div>
+  <div id="cats" role="group" aria-label="Lọc theo loại"></div><div id="rail"></div>
+  <div id="rack"></div><div id="looks" hidden></div>
+  <div id="foot"><button id="add" class="go">Thêm đồ Shopee</button><button id="more">Sao lưu</button></div>
+</aside>
+</div>
+<style>
+dialog{border:0;border-radius:20px;padding:0;width:min(940px,calc(100vw - 20px));max-height:calc(100dvh - 20px);background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#35101dcc}
+dialog header{display:flex;align-items:center;gap:10px;padding:16px 20px 8px}dialog h2{font-size:26px;flex:1}.x{background:#fbe6ea;width:44px;padding:0;font-size:20px}
+.in{padding:4px 20px 20px}.in p{margin:0 0 12px;max-width:62ch}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+#drop{border:2.5px dashed #d98b9b;border-radius:16px;padding:26px 16px;text-align:center;background:#fff;display:grid;gap:10px;justify-items:center}#drop.hot{background:#ffe9a8}#drop strong{font:700 20px/1.2 'Baloo 2',sans-serif}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>input{flex:1 1 200px}
+label{display:block;font-weight:500;font-size:14px}label input,label select{margin-top:4px}
+.f{display:grid;gap:12px;align-content:start}
+#cv{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:14px;touch-action:none;cursor:crosshair;background:repeating-conic-gradient(#f1dfe2 0 25%,#fff 0 50%) 0 0/22px 22px}
+#ed .row{margin-top:8px}#ed .row button{background:#fbe6ea;font-size:14px;padding:0 12px}#ed .row [aria-pressed=true]{background:var(--wine);color:#fff}#ed .row .go{background:var(--mai)}
+#say{min-height:48px;margin:8px 0 0!important;font-size:14px}#prog,.prog{height:8px;border-radius:4px;background:#f3d6dc;overflow:hidden;margin-top:8px}#prog i,.prog i{display:block;height:100%;width:0;background:var(--red)}
+#parts span{font-size:14px}
+#pics{display:flex;gap:8px;overflow-x:auto;padding:3px}#pics button{flex:none;width:60px;height:60px;padding:2px;overflow:hidden}#pics img{width:100%;height:100%;object-fit:cover;border-radius:9px}#pics [aria-pressed=true]{outline:3px solid var(--mai)}
+#sheet{display:block;width:100%;border-radius:14px}#hq{margin-top:16px}#hq h3{font-size:20px;margin-bottom:6px}#hq p{font-size:14px}#hqsay{margin:8px 0!important}#hqsay:empty{display:none}#hqstop,#hqdl{background:#fbe6ea}#hqpic{display:block;width:100%;border-radius:14px;margin-bottom:8px}
+ol{margin:0 0 14px;padding-left:22px}ol li{margin-bottom:8px}
+#ghost{position:fixed;z-index:99;pointer-events:none;transform:translate(-50%,-50%);width:150px;height:190px;object-fit:contain;left:0;top:0}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:100;max-width:min(440px,calc(100vw - 32px));font-size:15px}
+.err{color:var(--red);font-size:14px;font-weight:500;margin:0!important}.err:empty{display:none}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}#cv{max-height:44vh}.in{padding:4px 14px 16px}dialog header{padding:12px 14px 6px}}
+</style>
+<dialog id="ed" aria-labelledby="edh"><header><h2 id="edh">Thêm đồ</h2><button class="x" data-x aria-label="Đóng">✕</button></header>
+<div class="in" id="pick">
+  <div id="drop"><strong>Dán, kéo thả hoặc chọn ảnh</strong><span>Ảnh lưu từ Shopee hay ảnh chụp màn hình đều được. Chọn nhiều ảnh cùng lúc cũng được.</span><button id="file" class="go">Chọn ảnh</button><input id="fi" type="file" accept="image/*" multiple hidden></div>
+  <p style="margin:18px 0 6px;font-weight:600">Hoặc dán link sản phẩm</p>
+  <div class="row"><input id="url" type="url" inputmode="url" placeholder="https://shopee.vn/…" aria-label="Link sản phẩm Shopee" aria-describedby="urlsay"><button id="get" style="background:#fbe6ea">Lấy từ link</button></div>
+  <p id="urlsay" class="err" aria-live="polite" style="margin-top:8px!important"></p>
+</div>
+<div class="in two" id="cut" hidden>
+  <div><div id="pics" hidden></div><canvas id="cv" width="10" height="10" role="img" aria-label="Ảnh món đồ đang tách nền"></canvas>
+    <div id="prog" hidden><i></i></div><p id="say" aria-live="polite"></p>
+    <div class="row" id="parts" hidden></div>
+    <div class="row" id="modes"><button data-m="lasso">Khoanh món đồ</button><button data-m="erase">Tẩy</button><button data-m="keep">Lấy lại</button><input id="br" type="range" min="6" max="90" value="28" aria-label="Cỡ cọ" style="flex:1 1 90px;padding:0"></div>
+    <div class="row"><button id="aicut">Để AI làm lại</button><button id="plain">Xoá nền trơn</button><button id="eu">Hoàn tác</button><button id="er">Ảnh gốc</button></div></div>
+  <div class="f"><label>Tên món<input id="nm" maxlength="80" autocomplete="off"></label><label>Loại<select id="ct"></select></label><label>Giá (đồng)<input id="pr" inputmode="numeric" autocomplete="off" placeholder="189000"></label><label>Link Shopee<input id="lk" type="url" autocomplete="off"></label><p id="fe" class="err" aria-live="polite"></p>
+    <button id="ok" class="go">Cất vào tủ</button><button id="del" style="color:var(--red)" hidden>Xoá món này</button></div>
+</div></dialog>
+<dialog id="ad" aria-labelledby="adh"><header><h2 id="adh">AI mặc thử</h2><button class="x" data-x aria-label="Đóng">✕</button></header>
+<div class="in two"><div><canvas id="sheet" width="1200" height="900" role="img" aria-label="Bảng đồ của set đang phối"></canvas>
+  <section id="hq" hidden aria-labelledby="hqh"><h3 id="hqh">Ảnh chất lượng cao</h3><p>AI trên máy này mặc từng món cho ma-nơ-canh, có nếp vải và bóng đổ. Khoảng 1 phút mỗi món. Chữ in nhỏ có thể bị vẽ sai.</p>
+    <button id="hqgo" class="go">Tạo ảnh chất lượng cao</button><button id="hqstop" hidden>Dừng</button>
+    <div id="hqprog" class="prog" hidden><i></i></div><p id="hqsay" aria-live="polite"></p>
+    <div id="hqout" hidden><img id="hqpic" alt=""><p id="hqcap"></p><button id="hqdl">Tải ảnh này</button></div></section></div>
+<div><h3 style="font-size:20px;margin-bottom:10px">Nhờ Gemini vẽ</h3><label style="margin-bottom:14px">Ai mặc?<select id="who"><option value="me">Tôi, bằng ảnh toàn thân của tôi</option><option value="man">Ma-nơ-canh, chỉ cần bảng đồ</option></select></label><ol><li>Tải bảng đồ này về máy.</li><li>Chép câu lệnh.</li><li>Mở <a href="https://gemini.google.com/app" target="_blank" rel="noopener">gemini.google.com</a>, <span id="how">đính kèm ảnh toàn thân của bạn trước, bảng đồ sau, rồi dán câu lệnh.</span></li></ol>
+<div class="f"><button id="dl" class="go">Tải bảng đồ</button><button id="cp" style="background:#fbe6ea">Chép câu lệnh</button></div>
+<p style="font-size:14px;margin-top:14px">Ảnh AI giúp xem màu và kiểu có hợp không. Nó không biết size thật, nên vẫn cần xem bảng size của shop.</p></div></div></dialog>
+<dialog id="bk" aria-labelledby="bkh" style="width:min(460px,calc(100vw - 20px))"><header><h2 id="bkh">Sao lưu tủ đồ</h2><button class="x" data-x aria-label="Đóng">✕</button></header>
+<div class="in f"><p style="margin:0">Tủ đồ lưu trong trình duyệt này. Xoá dữ liệu trình duyệt là mất, nên thỉnh thoảng hãy tải một bản sao. Gửi file cho bạn bè thì họ mở được tủ của bạn.</p><button id="ex" class="go">Tải bản sao</button><button id="im" style="background:#fbe6ea">Nạp bản sao</button><input id="ii" type="file" accept=".json,application/json" hidden><button id="ds" style="background:#fbe6ea">Bỏ hết đồ mẫu</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="js/body.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/store.js"></script>
+<script src="js/dress.js"></script>
+<script src="js/layers.js"></script>
+<script src="js/app.js"></script>
+<script src="js/tryon.js"></script>
+<script src="js/mask.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>
