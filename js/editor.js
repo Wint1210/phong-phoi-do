@@ -1,5 +1,6 @@
 // Cửa sổ thêm đồ: nhận ảnh hoặc link, tách nền, khoanh món, cất vào tủ.
-let queue = [], job = null, src = null, mk = null, hist = [], mode = 'lasso', path = null, worker = null, turn = 0;
+let queue = [], job = null, src = null, mk = null, hist = [], mode = 'lasso', path = null, turn = 0;
+const eyes = new Eyes();
 const cv = $('cv'), cx2 = cv.getContext('2d');
 $('ct').innerHTML = Object.entries(CATS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -63,18 +64,20 @@ function start(j) {
 }
 $('pics').onclick = e => { const b = e.target.closest('[data-i]'); if (b) use(+b.dataset.i); };
 async function use(i) {
-  const my = ++turn; document.querySelectorAll('#pics button').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('prog').hidden = true;
+  const my = ++turn; document.querySelectorAll('#pics button').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('prog').hidden = true; $('aicut').disabled = false;
   let im; try { im = await loadImg(job.images[i]); } catch { return say('Không mở được ảnh này. Hãy thử ảnh khác.'); }
   if (my !== turn) return;
   const k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)); src = canvas(Math.max(1, im.naturalWidth * k | 0), Math.max(1, im.naturalHeight * k | 0));
   src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); cv.width = src.width; cv.height = src.height; resetMask(); hist = [];
   if (job.edit) return say('Dùng Tẩy hoặc Khoanh món đồ nếu muốn sửa lại viền.');
   const d = src.getContext('2d').getImageData(0, 0, src.width, src.height); let clear = 0; for (let q = 3; q < d.data.length; q += 4) if (d.data[q] < 20) clear++;
-  job.ai = job.fl = job.plain = null; $('parts').hidden = true;
+  job.find = job.fl = job.plain = null; $('parts').hidden = true;
   if (clear > d.data.length / 4 * .03) return say('Ảnh này đã tách nền sẵn.');
-  const bg = border(d); if (bg.even > .93) { flood(d, bg); job.fl = mk; job.plain = { d, bg }; let n = 0; const q = mk.getContext('2d').getImageData(0, 0, mk.width, mk.height).data; for (let i = 3; i < q.length; i += 4) if (q[i] > 128) n++; job.fg = n / (q.length / 4); }
-  const c = $('ct').value; if (c === 'shoes' || c === 'acc') { if (job.fl) say('Đã xoá nền trơn.'); else think('bg'); } else think('cloth');
+  const bg = border(d); if (bg.even > .93) { flood(d, bg); job.fl = mk; job.plain = { d, bg }; }
+  look();
 }
+// Quần áo thì để AI tìm đúng món; giày, phụ kiện thì chỉ cần bỏ nền
+function look() { if (PART[$('ct').value]) return think('cloth'); if (!job.fl) return think('bg'); turn++; $('prog').hidden = true; $('aicut').disabled = false; mk = job.fl; paint(); say('Đã xoá nền trơn.'); }
 function resetMask() { mk = canvas(src.width, src.height); const x = mk.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, mk.width, mk.height); paint(); }
 function snap() { const c = canvas(mk.width, mk.height); c.getContext('2d').drawImage(mk, 0, 0); hist.push(c); if (hist.length > 15) hist.shift(); }
 function cutout() { const c = canvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(mk, 0, 0); return c; }
@@ -82,7 +85,6 @@ function paint() {
   cx2.clearRect(0, 0, cv.width, cv.height); cx2.globalAlpha = .16; cx2.drawImage(src, 0, 0); cx2.globalAlpha = 1; cx2.drawImage(cutout(), 0, 0);
   if (path && mode === 'lasso') { const u = cv.width / 260; cx2.beginPath(); path.forEach((p, i) => i ? cx2.lineTo(...p) : cx2.moveTo(...p)); cx2.lineWidth = u * 2.2; cx2.strokeStyle = '#fff'; cx2.stroke(); cx2.lineWidth = u; cx2.strokeStyle = '#b3122d'; cx2.stroke(); }
 }
-function setAlpha(a, w, h) { const c = canvas(w, h), x = c.getContext('2d'), d = x.createImageData(w, h); for (let i = 0; i < w * h; i++) d.data[i * 4 + 3] = a[i]; x.putImageData(d, 0, 0); const m = mk.getContext('2d'); m.clearRect(0, 0, mk.width, mk.height); m.imageSmoothingQuality = 'high'; m.drawImage(c, 0, 0, mk.width, mk.height); paint(); }
 
 // ---------- Nền trơn: loang từ mép ảnh vào ----------
 function border(d) {
@@ -91,87 +93,47 @@ function border(d) {
   const med = c => v.map(i => p[i * 4 + c]).sort((a, b) => a - b)[v.length >> 1], m = [med(0), med(1), med(2)];
   return { m, even: v.filter(i => Math.max(...[0, 1, 2].map(c => Math.abs(p[i * 4 + c] - m[c]))) < 22).length / v.length };
 }
-function flood(d, { m }, tol = 42) {
+function flood(d, bg) { mk = floodMask(d, bg); paint(); }
+function floodMask(d, { m }, tol = 42) {
   const w = d.width, h = d.height, p = d.data, a = new Uint8ClampedArray(w * h).fill(255), q = [];
   const near = i => Math.abs(p[i * 4] - m[0]) + Math.abs(p[i * 4 + 1] - m[1]) + Math.abs(p[i * 4 + 2] - m[2]) < tol;
   const add = i => { if (a[i] && near(i)) { a[i] = 0; q.push(i); } };
   for (let x = 0; x < w; x++) { add(x); add((h - 1) * w + x); } for (let y = 0; y < h; y++) { add(y * w); add(y * w + w - 1); }
   while (q.length) { const i = q.pop(), x = i % w; if (x) add(i - 1); if (x < w - 1) add(i + 1); if (i >= w) add(i - w); if (i < w * (h - 1)) add(i + w); }
   const s = new Uint8ClampedArray(a); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (a[i]) s[i] = Math.max(0, (a[i] + a[i - 1] + a[i + 1] + a[i - w] + a[i + w]) / 5 * 1.6 - 153); }
-  setAlpha(s, w, h);
+  return new Mask(s, w, h).toCanvas();
 }
 $('plain').onclick = () => { snap(); const d = src.getContext('2d').getImageData(0, 0, src.width, src.height); flood(d, border(d)); };
 
 // ---------- AI: nhận ra quần áo, hoặc tách vật khỏi nền ----------
 const PART = { top: 'top', outer: 'top', bottom: 'bottom', dress: 'dress' }, PNAME = { top: 'Áo', bottom: 'Quần, chân váy', dress: 'Đầm liền' };
-// Mở worker thẳng từ file; nơi nào trình duyệt cấm (trang nằm trong khung cách ly) thì mở qua blob với địa chỉ tuyệt đối
-async function openWorker(viaBlob) {
-  const url = new URL('ai/worker.js', location.href).href;
-  if (!viaBlob) try { return new Worker(url); } catch { /* thử cách dưới */ }
-  const t = await (await fetch(url)).text();
-  return new Worker(URL.createObjectURL(new Blob([`self.BASE=${JSON.stringify(url)};\n`, t], { type: 'text/javascript' })));
+async function think(kind) {
+  const my = ++turn, cloth = kind === 'cloth', bar = $('prog').firstChild.style, mine = () => my === turn; $('prog').hidden = false; bar.width = 0; $('aicut').disabled = true;
+  say(cloth ? 'Đang mở AI nhận diện quần áo (lần đầu tải khoảng 57 MB)…' : 'Đang mở AI tách nền (lần đầu tải khoảng 45 MB)…');
+  const on = { live: mine, progress: p => { if (mine()) bar.width = p * 100 + '%'; }, stage: () => { if (mine()) say(cloth ? 'AI đang tìm quần áo trong ảnh, chờ vài giây…' : 'AI đang tách nền, chờ vài giây…'); } };
+  let msg;
+  try {
+    const f = new GarmentFinder(src, eyes, job.plain);
+    if (cloth) {
+      const found = await f.run(job.name && PART[$('ct').value], { ...on, again: () => { on.stage = null; if (mine()) say('AI đang nhìn kỹ lại món đồ, chờ thêm vài giây…'); }, stage: () => on.stage?.() }); if (!mine()) return;
+      if (found) { job.find = f; msg = show(f); } else if (job.fl) msg = 'Không thấy quần áo trong ảnh, đã giữ nguyên phần xoá nền. Nếu là giày hay phụ kiện, hãy chọn đúng loại.'; else return think('bg');
+    } else { let m = await f.thing(on); if (!mine()) return; if (job.find) { const any = job.find.see.any; if (any.covers(m) > .6) m = m.plus(any); } snap(); mk = m.toCanvas(); paint(); msg = 'Xong. Dùng Tẩy hoặc Khoanh món đồ nếu còn dư.'; }
+  } catch (e) { if (!mine()) return; console.error(e); msg = job?.fl ? 'Đã xoá nền trơn. Không chạy được AI ở đây; nếu ảnh có người mẫu, hãy dùng “Khoanh món đồ”.' : 'Không chạy được AI ở đây. Hãy dùng “Khoanh món đồ” hoặc “Tẩy”, vẫn tách được.'; }
+  $('aicut').disabled = false; $('prog').hidden = true; say(msg);
 }
-async function think(kind, viaBlob) {
-  const my = ++turn, n = kind === 'cloth' ? 512 : 1024; $('prog').hidden = false; $('prog').firstChild.style.width = 0; $('aicut').disabled = true;
-  say(kind === 'cloth' ? 'Đang mở AI nhận diện quần áo (lần đầu tải khoảng 57 MB)…' : 'Đang mở AI tách nền (lần đầu tải khoảng 45 MB)…');
-  const c = canvas(n, n), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(src, 0, 0, n, n);
-  const done = s => { $('aicut').disabled = false; if (my === turn) { $('prog').hidden = true; if (s) say(s); } };
-  const fail = () => { worker?.terminate(); worker = null; done(job?.fl ? 'Đã xoá nền trơn. Không chạy được AI ở đây; nếu ảnh có người mẫu, hãy dùng “Khoanh món đồ”.' : 'Không chạy được AI ở đây. Hãy dùng “Khoanh món đồ” hoặc “Tẩy”, vẫn tách được.'); };
-  let talked = false; const fresh = !worker;
-  try { worker ||= await openWorker(viaBlob); } catch { return fail(); }
-  worker.onerror = () => { if (fresh && !talked && !viaBlob && my === turn) { worker.terminate(); worker = null; think(kind, true); } else fail(); };
-  worker.onmessage = ({ data: d }) => {
-    talked = true;
-    if (d.error) return fail();
-    if (my !== turn) { if (d.mask || d.parts) $('aicut').disabled = false; return; }
-    if (d.progress) $('prog').firstChild.style.width = d.progress * 100 + '%';
-    if (d.stage) say(kind === 'cloth' ? 'AI đang tìm quần áo trong ảnh, chờ vài giây…' : 'AI đang tách nền, chờ vài giây…');
-    if (d.mask) { snap(); setAlpha(d.mask, n, n); done('Xong. Dùng Tẩy hoặc Khoanh món đồ nếu còn dư.'); }
-    if (d.parts) {
-      const big = Object.entries(d.area).sort((p, q) => q[1] - p[1]), want = PART[$('ct').value];
-      if (big[0][1] < .015) { if (job.fl) return done('Không thấy quần áo trong ảnh, đã giữ nguyên phần xoá nền. Nếu là giày hay phụ kiện, hãy chọn đúng loại.'); $('aicut').disabled = false; return think('bg'); }
-      job.ai = d; const pick = job.name && d.area[want] > .015 ? want : big[0][0]; const seen = big.filter(p => p[1] > .015);
-      $('parts').hidden = seen.length < 2; $('parts').innerHTML = '<span>Trong ảnh có:</span>' + seen.map(([k]) => `<button data-p="${k}">${PNAME[k]}</button>`).join('');
-      take(pick); done(job.fl && skin() < .012 ? 'Ảnh chụp riêng món đồ, đã xoá nền. Kiểm tra lại ô Loại giúp tôi nhé.' : 'AI đã lấy riêng “' + PNAME[pick] + '” ra khỏi ảnh. Sai món thì chọn lại, còn dư thì dùng Tẩy.');
-    }
-  };
-  worker.postMessage({ kind, rgba: x.getImageData(0, 0, n, n).data });
+// Hiện kết quả AI tìm được, trả về câu báo cho người dùng
+function show(f) {
+  const pick = f.choose(job.name && PART[$('ct').value]), seen = f.seen;
+  $('parts').hidden = seen.length < 2; $('parts').innerHTML = '<span>Trong ảnh có:</span>' + seen.map(k => `<button data-p="${k}">${PNAME[k]}</button>`).join('');
+  take(pick);
+  if (f.single) { $('parts').hidden = true; return 'Ảnh chụp riêng món đồ, đã xoá nền. Kiểm tra lại ô Loại giúp tôi nhé.'; }
+  if (f.cutAt && pick === 'top') return 'Áo và quần cùng màu nên AI đoán đường gấu áo. Chưa đúng thì dùng Khoanh món đồ hoặc Tẩy.';
+  return 'AI đã lấy riêng “' + PNAME[pick] + '” ra khỏi ảnh. Sai món thì chọn lại, còn dư thì dùng Tẩy.';
 }
 // lấy một phần (áo, quần, đầm) từ kết quả AI
 function take(k) {
-  const d = job.ai; if (!d) return; snap();
+  if (!job.find) return; snap(); mk = job.find.cut(k); paint();
   document.querySelectorAll('#parts button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === k)); if (PART[$('ct').value] !== k) $('ct').value = k;
-  const fl = plainCut(d, k);
-  // trải phẳng một món trên nền trơn: viền của phép xoá nền sắc hơn viền AI
-  if (fl && (d.area[k] > job.fg * .72 || skin() < .012)) { mk = fl; return paint(); }
-  setAlpha(clean(d.parts[k], d.n), d.n, d.n);
-  const x = mk.getContext('2d'), q = x.getImageData(0, 0, mk.width, mk.height), p = q.data; for (let i = 3; i < p.length; i += 4) p[i] = Math.max(0, Math.min(255, (p[i] - 118) * 5)); x.putImageData(q, 0, 0);
-  if (fl) { x.globalCompositeOperation = 'destination-in'; x.drawImage(fl, 0, 0); x.globalCompositeOperation = 'source-over'; }
-  paint();
-}
-// Kết quả xoá nền trơn sau khi đối chiếu với AI; null nếu không tin được, ví dụ đồ trắng trên nền trắng bị xoá lẫn vào nền
-function plainCut(d, k) {
-  if (!job.fl) return null;
-  const n = d.n, ai = new Mask(d.parts[k], n, n), core = ai.core(5);
-  // Xoá nền ăn vào món đồ thì làm lại với ngưỡng màu chặt hơn
-  for (const tol of [42, 24, 12]) {
-    const fl = tol === 42 ? job.fl : (resetMask(), flood(job.plain.d, job.plain.bg, tol), mk), plain = Mask.fromCanvas(fl, n, n);
-    if (plain.covers(core) < .93) continue;
-    let keep = plain.touching(core);
-    // Ngưỡng chặt giữ lại cả bóng đổ. Phần nằm ngoài viền AI: dải mỏng là bóng thì bỏ, mảng dày là vải AI bỏ sót thì giữ
-    if (tol < 42) { const near = ai.grow(1), rest = keep.without(near); keep = keep.within(near).plus(rest.core(4).grow(5).within(rest)); }
-    const c = canvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(fl, 0, 0);
-    x.globalCompositeOperation = 'destination-in'; x.drawImage((tol < 42 ? keep : keep.grow(2)).toCanvas(), 0, 0, c.width, c.height); // bỏ chữ, logo rời
-    x.globalCompositeOperation = 'source-over'; x.drawImage(core.toCanvas(), 0, 0, c.width, c.height);                          // vá lỗ thủng bên trong
-    return c;
-  }
-  return null;
-}
-// tỉ lệ màu da trong phần đã xoá nền: gần 0 nghĩa là ảnh chụp riêng món đồ, không có người mặc
-function skin() {
-  if (job.skin?.[0] === src) return job.skin[1]; const c = canvas(120, 160), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, 120, 160); const d = x.getImageData(0, 0, 120, 160).data; x.clearRect(0, 0, 120, 160); x.drawImage(job.fl, 0, 0, 120, 160); const m = x.getImageData(0, 0, 120, 160).data; let n = 0, t = 0;
-  for (let i = 0; i < d.length; i += 4) if (m[i + 3] > 128) { t++; const [R, G, B] = [d[i], d[i + 1], d[i + 2]], cb = 128 - .169 * R - .331 * G + .5 * B, cr = 128 + .5 * R - .419 * G - .081 * B; if (R > 70 && cb > 80 && cb < 126 && cr > 136 && cr < 172) n++; }
-  job.skin = [src, n / Math.max(1, t)]; return job.skin[1];
 }
 // bỏ các mảnh vụn, rồi làm mượt viền
 function clean(a, n) {
@@ -182,7 +144,7 @@ function clean(a, n) {
   return o;
 }
 $('parts').onclick = e => { const k = e.target.dataset?.p; if (k) { take(k); say('Đã chuyển sang “' + PNAME[k] + '”.'); } };
-$('ct').onchange = () => { const k = PART[$('ct').value]; if (job?.ai && k && job.ai.area[k] > .015) take(k); };
+$('ct').onchange = () => { const k = PART[$('ct').value]; if (!job || job.edit) return; if (!k || !job.find) return look(); if (job.find.area[k] > GarmentFinder.SEEN && !job.find.single) take(k); };
 $('aicut').onclick = () => think(PART[$('ct').value] ? 'cloth' : 'bg');
 
 // ---------- Khoanh, tẩy, lấy lại ----------
@@ -202,7 +164,7 @@ $('eu').onclick = () => { const h = hist.pop(); if (h) { mk = h; paint(); } };
 $('er').onclick = () => { snap(); resetMask(); };
 
 // ---------- Cất vào tủ ----------
-$('nm').onchange = () => { if (job?.edit) return; const g = guess($('nm').value), k = PART[$('ct').value]; if (!job.ai || PART[g] === k || !PART[g]) $('ct').value = g; };
+$('nm').onchange = () => { if (job?.edit) return; const g = guess($('nm').value), k = PART[$('ct').value]; if (!job.find || PART[g] === k || !PART[g]) $('ct').value = g; };
 $('ok').onclick = async () => {
   const err = s => $('fe').textContent = s, name = $('nm').value.trim(); if (!name) { err('Hãy đặt tên cho món đồ.'); return $('nm').focus(); }
   if (!src) return err('Ảnh chưa sẵn sàng.');

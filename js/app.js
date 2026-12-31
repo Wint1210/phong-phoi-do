@@ -250,15 +250,16 @@ $('cp').onclick = async () => { try { await navigator.clipboard.writeText(prompt
 
 // ---------- Sao lưu ----------
 $('more').onclick = () => $('bk').showModal();
-$('ex').onclick = () => saveFile('tu-do.json', new Blob([JSON.stringify({ app: 'phong-phoi-do', v: 2, items: items.map(({ m, el, v, ...o }) => o), looks })], { type: 'application/json' }));
+$('ex').onclick = () => saveFile('tu-do.json', new Blob([JSON.stringify({ app: 'phong-phoi-do', v: 2, warp: Refit.NOW, items: items.map(({ m, el, v, ...o }) => o), looks })], { type: 'application/json' }));
 $('im').onclick = () => $('ii').click();
 const okImg = s => s === 'assets/ao-thun-that.webp' || typeof s === 'string' && /^data:image\/(png|jpe?g|webp|gif|svg\+xml)[;,]/.test(s);
 $('ii').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const d = JSON.parse(await f.text()); if (d.app !== 'phong-phoi-do' || !Array.isArray(d.items)) throw 0; let n = 0; const old = d.v !== 2;
+    const d = JSON.parse(await f.text()); if (d.app !== 'phong-phoi-do' || !Array.isArray(d.items)) throw 0; let n = 0; const old = d.v !== 2, had = new Set([...items, ...looks].map(i => i.id));
     for (const o of d.items) { if (!okImg(o.img) || !CATS[o.cat] || typeof o.id !== 'string' || byId(o.id)) continue; const it = { id: o.id, name: String(o.name || 'Món đồ'), price: +o.price || 0, cat: o.cat, link: safeLink(o.link), img: o.img, fit: old ? {} : cleanFit(o.fit), adj: o.adj && { w: clamp(+o.adj.w || 1, .55, 2), l: clamp(+o.adj.l || 1, .55, 2) }, sample: !!o.sample, flat: !!o.flat }; try { await measure(it); } catch { continue; } items.push(it); await store.put(it); n++; }
     for (const l of d.looks || []) if (okImg(l.pic) && Array.isArray(l.wear) && BODY[l.g] && SCENES[l.scene] && !looks.some(q => q.id === l.id)) looks.push({ id: String(l.id), name: String(l.name), pic: l.pic, g: l.g, scene: l.scene, wear: l.wear.map(w => ({ id: String(w.id), ...num(w) })) });
+    if (d.warp !== Refit.NOW) await Refit.run(items.filter(i => !had.has(i.id)), looks.filter(k => !had.has(k.id)));
     saveLooks(); rack(); lookList(); $('bk').close(); toast(`Đã nạp thêm ${n} món.`);
   } catch { toast('File này không phải bản sao của Phòng phối đồ.'); }
 };
@@ -268,10 +269,20 @@ const safeLink = u => { try { const l = new URL(u); return l.protocol === 'https
 $('ds').onclick = async () => { const s = items.filter(i => i.sample); items = items.filter(i => !i.sample); st.wear = st.wear.filter(w => byId(w.id)); past = []; sel = null; rack(); draw(); $('bk').close(); await Promise.all(s.map(i => store.del(i.id))).catch(() => {}); toast('Đã bỏ đồ mẫu.'); };
 document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
+// Cách ướm áo tay dài và áo có mũ đã đổi: món nào bị ảnh hưởng thì bỏ vị trí cũ, khớp lại một lần
+class Refit {
+  static NOW = 3;
+  static async run(list, outfits) {
+    const hit = new Map(list.filter(i => (i.cat === 'top' || i.cat === 'outer') && worn(i, 'f').reshaped).map(i => [i.id, i]));
+    for (const i of hit.values()) if (i.fit && Object.keys(i.fit).length) { i.fit = {}; await store.put(i).catch(() => {}); }
+    for (const k of outfits) k.wear = k.wear.map(w => hit.has(w.id) ? { id: w.id, ...autoFit(hit.get(w.id), k.g) } : w);
+  }
+}
+
 // ---------- Khởi động ----------
 (async () => {
-  let saved, seeded, s, l, ver;
-  try { [saved, seeded, s, l, ver] = await Promise.all([store.items(), store.get('seeded'), store.get('state'), store.get('looks'), store.get('ver')]); } catch {}
+  let saved, seeded, s, l, ver, fitted;
+  try { [saved, seeded, s, l, ver, fitted] = await Promise.all([store.items(), store.get('seeded'), store.get('state'), store.get('looks'), store.get('ver'), store.get('warp')]); } catch {}
   await loadArt();
   const had = (saved || []).filter(i => i.sample).map(i => i.id), mine = (saved || []).filter(i => !i.sample);
   items = !seeded ? [...copy(SAMPLES), ...mine] : ver === 2 ? saved || [] : [...mine, ...(had.length ? copy(SAMPLES) : [])];
@@ -282,6 +293,7 @@ document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => b.closest('
   if (!seeded || ver !== 2) { try { for (const id of had) await store.del(id); for (const i of items) await store.put(i); await store.set('seeded', 1); await store.set('ver', 2); } catch {} }
   if (s && BODY[s.g] && SCENES[s.scene]) { st = s; st.wear = st.wear.filter(w => byId(w.id)); if (ver !== 2) st.wear.forEach(w => Object.assign(w, autoFit(byId(w.id)))); }
   if (ver !== 2) { looks.forEach(k => { k.wear = k.wear.filter(w => byId(w.id)).map(w => ({ id: w.id, ...autoFit(byId(w.id), k.g) })); }); store.set('looks', looks).catch(() => {}); }
+  if (fitted !== Refit.NOW) { if (saved?.length) await Refit.run(items, [...looks, ...(s ? [st] : [])]); if (looks.length) store.set('looks', looks).catch(() => {}); store.set('warp', Refit.NOW).catch(() => {}); }
   if (!s) ['tee', 'mau5', 'mau6'].forEach(id => putOn(id));
   rack(); draw(); document.body.dataset.ready = 1;
 })();

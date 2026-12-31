@@ -73,7 +73,7 @@ class Layers {
       if (end > armpit) for (let y = Math.max(0, first); y <= end; y++) {
         const near = edge.slice(Math.max(first, y - 2), y + 3).filter(Boolean); if (!near.length) continue;
         let e = near.reduce((a, b) => a + b, 0) / near.length - 1.5; const up = edge[Math.max(first, y - 14)];
-        if (up - e > 6) e = up;                                   // gấu áo xéo: không cắt vào món dài hơn áo khoác
+        if (up - e > 6 && y > end - 30) e = up;                                   // gấu áo xéo: không cắt vào món dài hơn áo khoác
         for (let r = Math.ceil(e); r < 300; r++) hide(at(r), y);
       }
       // đường vai: áo trong không nhô lên khỏi vai áo khoác, trừ phần cổ

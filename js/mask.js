@@ -19,6 +19,12 @@ class Mask {
     return new Mask(a, this.w, this.h);
   }
 
+  // Tăng độ đục lên k lần, để vùng AI còn phân vân cũng được tính
+  stretch(k) { return new Mask(this.a.map(v => v * k), this.w, this.h); }
+
+  // Lấp khe và lỗ hẹp hơn 2r điểm
+  closed(r) { return this.grow(r).core(r); }
+
   // Ghép với vùng khác: phần chung, phần gộp, phần còn lại
   within(o) { return this.mix(o, Math.min); }
   plus(o) { return this.mix(o, Math.max); }
